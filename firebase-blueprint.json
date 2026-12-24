@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user nutrition profile, goals, preferences, and referral metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "age": { "type": "integer" },
+        "dietaryPreferences": { "type": "string" },
+        "foodPreferences": { "type": "string" },
+        "dailyCalorieTarget": { "type": "integer" },
+        "dailyProteinTargetG": { "type": "integer" },
+        "dailyCarbsTargetG": { "type": "integer" },
+        "dailyFatTargetG": { "type": "integer" },
+        "dailyWaterTargetMl": { "type": "integer" },
+        "ramadanModeEnabled": { "type": "boolean" },
+        "city": { "type": "string" },
+        "prayerMethod": { "type": "integer" },
+        "subscriptionTier": { "type": "string", "enum": ["STARTER", "PLUS", "PRO", "LIFETIME"] },
+        "planStatus": { "type": "string", "enum": ["TRIAL", "ACTIVE", "CANCELLED", "PENDING_PAYMENT"] },
+        "trialEndsAtMs": { "type": "integer" },
+        "referralCode": { "type": "string" },
+        "referredByCode": { "type": "string" },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "gender": { "type": "string" },
+        "goal": { "type": "string", "enum": ["LOSE_WEIGHT", "MAINTAIN", "GAIN_WEIGHT", "MUSCLE_GAIN"] },
+        "occupation": { "type": "string" },
+        "wakeHour": { "type": "integer" },
+        "wakeMinute": { "type": "integer" },
+        "sleepHour": { "type": "integer" },
+        "sleepMinute": { "type": "integer" },
+        "breakfastHour": { "type": "integer" },
+        "breakfastMinute": { "type": "integer" },
+        "lunchHour": { "type": "integer" },
+        "lunchMinute": { "type": "integer" },
+        "dinnerHour": { "type": "integer" },
+        "dinnerMinute": { "type": "integer" },
+        "onboardingCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "fullName", "dailyCalorieTarget", "dailyProteinTargetG", "dailyCarbsTargetG", "dailyFatTargetG", "dailyWaterTargetMl", "subscriptionTier", "createdAt", "updatedAt"]
+    },
+    "FoodDiaryEntry": {
+      "title": "FoodDiaryEntry",
+      "description": "Logged Pakistani or international meal item with calculated nutrition.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "foodName": { "type": "string" },
+        "category": { "type": "string" },
+        "mealCategory": { "type": "string", "enum": ["BREAKFAST", "LUNCH", "DINNER", "SNACKS", "SEHRI", "IFTAR"] },
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD local date key" },
+        "quantityAmount": { "type": "number" },
+        "quantityUnit": { "type": "string", "enum": ["GRAMS", "KG", "SERVING", "PIECE", "BOWL", "PLATE", "CUP"] },
+        "estimatedGrams": { "type": "number" },
+        "calories": { "type": "number" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "fiberG": { "type": "number" },
+        "sugarG": { "type": "number" },
+        "ingredients": { "type": "string" },
+        "source": { "type": "string", "enum": ["AI_SCAN", "MANUAL"] },
+        "confidence": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "foodName", "mealCategory", "dateKey", "quantityAmount", "quantityUnit", "estimatedGrams", "calories", "proteinG", "carbsG", "fatG", "fiberG", "sugarG", "source", "confidence", "createdAt", "updatedAt"]
+    },
+    "WaterLog": {
+      "title": "WaterLog",
+      "description": "Daily hydration intake entry in milliliters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "amountMl": { "type": "integer" },
+        "unitLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "amountMl", "unitLabel", "createdAt"]
+    },
+    "BmiRecord": {
+      "title": "BmiRecord",
+      "description": "Saved BMI calculation record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "age": { "type": "integer" },
+        "sex": { "type": "string" },
+        "bmiValue": { "type": "number" },
+        "interpretation": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "heightCm", "weightKg", "age", "bmiValue", "interpretation", "createdAt"]
+    },
+    "AiConversation": {
+      "title": "AiConversation",
+      "description": "AI Nutrition Coach chat session metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "createdAt", "updatedAt"]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Individual message in an AI Nutrition Coach conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
+    },
+    "ReminderConfig": {
+      "title": "ReminderConfig",
+      "description": "Meal, water, Sehri, and Iftar notification schedule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["WATER", "BREAKFAST", "LUNCH", "DINNER", "SNACKS", "SEHRI", "IFTAR"] },
+        "label": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "hour": { "type": "integer" },
+        "minute": { "type": "integer" },
+        "frequencyHours": { "type": "integer" },
+        "quietStartHour": { "type": "integer" },
+        "quietEndHour": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "label", "enabled", "hour", "minute", "frequencyHours", "quietStartHour", "quietEndHour", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable in-app PKR wallet ledger transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amountPkr": { "type": "integer" },
+        "type": { "type": "string", "enum": ["SIGNUP_BONUS", "REFERRAL_BONUS", "SUBSCRIPTION_PURCHASE", "FEATURE_PURCHASE", "WALLET_CREDIT", "WALLET_DEBIT", "REFUND_ADJUSTMENT"] },
+        "status": { "type": "string", "enum": ["COMPLETED", "PENDING_VERIFICATION", "REJECTED"] },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amountPkr", "type", "status", "description", "createdAt"]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Unique shareable referral code mapping to owner UID.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerUid", "ownerName", "createdAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Single referral relationship keyed by referred user UID.",
+      "type": "object",
+      "properties": {
+        "referrerUid": { "type": "string" },
+        "referredUid": { "type": "string" },
+        "referredName": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending_verification", "approved", "rejected"] },
+        "rewardAmountPkr": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referrerUid", "referredUid", "referralCode", "status", "rewardAmountPkr", "createdAt", "updatedAt"]
+    },
+    "GymPartner": {
+      "title": "GymPartner",
+      "description": "Gym partner profile and referral commission summary.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "gymName": { "type": "string" },
+        "city": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "ownerCnic": { "type": "string" },
+        "bankName": { "type": "string" },
+        "bankAccountTitle": { "type": "string" },
+        "bankAccountNumber": { "type": "string" },
+        "chequePhotoBase64": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] },
+        "commissionRatePct": { "type": "integer" },
+        "referredUsersCount": { "type": "integer" },
+        "payingCustomersCount": { "type": "integer" },
+        "pendingCommissionPkr": { "type": "integer" },
+        "approvedCommissionPkr": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "gymName", "city", "referralCode", "status", "commissionRatePct", "referredUsersCount", "payingCustomersCount", "pendingCommissionPkr", "approvedCommissionPkr", "createdAt", "updatedAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Admin-editable subscription pricing and feature configuration.",
+      "type": "object",
+      "properties": {
+        "tier": { "type": "string", "enum": ["STARTER", "PLUS", "PRO", "LIFETIME"] },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "promoPricePkr": { "type": "integer" },
+        "weeklyPricePkr": { "type": "integer" },
+        "monthlyPricePkr": { "type": "integer" },
+        "yearlyPricePkr": { "type": "integer" },
+        "lifetimePricePkr": { "type": "integer" },
+        "dailyScanLimit": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tier", "title", "subtitle", "monthlyPricePkr", "dailyScanLimit", "active", "updatedAt"]
+    },
+    "SupportRequest": {
+      "title": "SupportRequest",
+      "description": "User support ticket.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin action audit log.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "action": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "targetId", "details", "createdAt"]
+    },
+    "PlannedMeal": {
+      "title": "PlannedMeal",
+      "description": "Weekly meal planner item tailored to Pakistani cuisine and calorie goals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dayOfWeek": { "type": "string", "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] },
+        "mealCategory": { "type": "string", "enum": ["BREAKFAST", "LUNCH", "DINNER", "SNACKS", "SEHRI", "IFTAR"] },
+        "dishName": { "type": "string" },
+        "portionText": { "type": "string" },
+        "calories": { "type": "number" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "notes": { "type": "string" },
+        "aiGenerated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dayOfWeek", "mealCategory", "dishName", "portionText", "calories", "proteinG", "carbsG", "fatG", "aiGenerated", "createdAt", "updatedAt"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "Manual Pakistani payment request (JazzCash, EasyPaisa, SadaPay, Zindigi) for subscription plans or wallet deposits pending admin verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "purpose": { "type": "string", "enum": ["PLAN_PURCHASE", "WALLET_DEPOSIT"] },
+        "planTier": { "type": "string", "enum": ["STARTER", "PLUS", "PRO", "LIFETIME", "WALLET"] },
+        "billingCycle": { "type": "string", "enum": ["WEEKLY", "MONTHLY", "YEARLY", "LIFETIME"] },
+        "paymentMethod": { "type": "string", "enum": ["JAZZCASH", "EASYPAISA", "SADAPAY", "ZINDIGI"] },
+        "amountPkr": { "type": "integer" },
+        "senderAccount": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "screenshotBase64": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_VERIFICATION", "APPROVED", "REJECTED", "CANCELLED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "purpose", "planTier", "paymentMethod", "amountPkr", "senderAccount", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "UserProfile" }, "description": "User profile and targets" },
+    "/users/{userId}/food_diary/{entryId}": { "schema": { "$ref": "FoodDiaryEntry" }, "description": "Daily food diary entries" },
+    "/users/{userId}/water_logs/{logId}": { "schema": { "$ref": "WaterLog" }, "description": "Water intake logs" },
+    "/users/{userId}/bmi_records/{recordId}": { "schema": { "$ref": "BmiRecord" }, "description": "Saved BMI history" },
+    "/users/{userId}/ai_conversations/{conversationId}": { "schema": { "$ref": "AiConversation" }, "description": "AI coach chat sessions" },
+    "/users/{userId}/ai_conversations/{conversationId}/messages/{messageId}": { "schema": { "$ref": "AiMessage" }, "description": "Messages inside AI coach chat session" },
+    "/users/{userId}/reminders/{reminderId}": { "schema": { "$ref": "ReminderConfig" }, "description": "Reminder schedules" },
+    "/users/{userId}/meal_plan/{planItemId}": { "schema": { "$ref": "PlannedMeal" }, "description": "Weekly Pakistani meal planner entries" },
+    "/users/{userId}/wallet_transactions/{txId}": { "schema": { "$ref": "WalletTransaction" }, "description": "In-app PKR wallet transaction ledger" },
+    "/referral_codes/{code}": { "schema": { "$ref": "ReferralCode" }, "description": "Unique referral code mapping" },
+    "/referrals/{referralId}": { "schema": { "$ref": "Referral" }, "description": "Referral relationships keyed by referred UID" },
+    "/gym_partners/{partnerId}": { "schema": { "$ref": "GymPartner" }, "description": "Gym partner profiles and commission tracking" },
+    "/subscription_plans/{planId}": { "schema": { "$ref": "SubscriptionPlan" }, "description": "Admin-editable subscription plan pricing" },
+    "/payment_requests/{requestId}": { "schema": { "$ref": "PaymentRequest" }, "description": "Manual JazzCash/EasyPaisa/SadaPay/Zindigi payment & deposit requests" },
+    "/support_requests/{requestId}": { "schema": { "$ref": "SupportRequest" }, "description": "User support tickets" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "AuditLog" }, "description": "Admin audit trail" }
+  }
+}

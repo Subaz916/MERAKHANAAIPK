@@ -1,0 +1,570 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'subhantrader734@gmail.com' &&
+          request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 150)) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        (!('age' in data) || data.age == null || (data.age is int && data.age >= 1 && data.age <= 120)) &&
+        (!('dietaryPreferences' in data) || (data.dietaryPreferences is string && data.dietaryPreferences.size() <= 200)) &&
+        (!('foodPreferences' in data) || (data.foodPreferences is string && data.foodPreferences.size() <= 200)) &&
+        data.dailyCalorieTarget is int && data.dailyCalorieTarget >= 800 && data.dailyCalorieTarget <= 8000 &&
+        data.dailyProteinTargetG is int && data.dailyProteinTargetG >= 20 && data.dailyProteinTargetG <= 500 &&
+        data.dailyCarbsTargetG is int && data.dailyCarbsTargetG >= 20 && data.dailyCarbsTargetG <= 1000 &&
+        data.dailyFatTargetG is int && data.dailyFatTargetG >= 10 && data.dailyFatTargetG <= 350 &&
+        data.dailyWaterTargetMl is int && data.dailyWaterTargetMl >= 500 && data.dailyWaterTargetMl <= 10000 &&
+        (!('ramadanModeEnabled' in data) || data.ramadanModeEnabled is bool) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+        (!('prayerMethod' in data) || (data.prayerMethod is int && data.prayerMethod >= 0 && data.prayerMethod <= 25)) &&
+        data.subscriptionTier in ['STARTER', 'PLUS', 'PRO', 'LIFETIME'] &&
+        (!('planStatus' in data) || data.planStatus in ['TRIAL', 'ACTIVE', 'CANCELLED', 'PENDING_PAYMENT']) &&
+        (!('trialEndsAtMs' in data) || (data.trialEndsAtMs is int && data.trialEndsAtMs >= 0)) &&
+        (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 32)) &&
+        (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() <= 32)) &&
+        (!('heightCm' in data) || data.heightCm == null || (data.heightCm is number && data.heightCm >= 40 && data.heightCm <= 280)) &&
+        (!('weightKg' in data) || data.weightKg == null || (data.weightKg is number && data.weightKg >= 10 && data.weightKg <= 400)) &&
+        (!('gender' in data) || (data.gender is string && data.gender.size() <= 32)) &&
+        (!('goal' in data) || data.goal in ['LOSE_WEIGHT', 'MAINTAIN', 'GAIN_WEIGHT', 'MUSCLE_GAIN']) &&
+        (!('occupation' in data) || (data.occupation is string && data.occupation.size() <= 40)) &&
+        (!('wakeHour' in data) || (data.wakeHour is int && data.wakeHour >= 0 && data.wakeHour <= 23)) &&
+        (!('wakeMinute' in data) || (data.wakeMinute is int && data.wakeMinute >= 0 && data.wakeMinute <= 59)) &&
+        (!('sleepHour' in data) || (data.sleepHour is int && data.sleepHour >= 0 && data.sleepHour <= 23)) &&
+        (!('sleepMinute' in data) || (data.sleepMinute is int && data.sleepMinute >= 0 && data.sleepMinute <= 59)) &&
+        (!('breakfastHour' in data) || (data.breakfastHour is int && data.breakfastHour >= 0 && data.breakfastHour <= 23)) &&
+        (!('breakfastMinute' in data) || (data.breakfastMinute is int && data.breakfastMinute >= 0 && data.breakfastMinute <= 59)) &&
+        (!('lunchHour' in data) || (data.lunchHour is int && data.lunchHour >= 0 && data.lunchHour <= 23)) &&
+        (!('lunchMinute' in data) || (data.lunchMinute is int && data.lunchMinute >= 0 && data.lunchMinute <= 59)) &&
+        (!('dinnerHour' in data) || (data.dinnerHour is int && data.dinnerHour >= 0 && data.dinnerHour <= 23)) &&
+        (!('dinnerMinute' in data) || (data.dinnerMinute is int && data.dinnerMinute >= 0 && data.dinnerMinute <= 59)) &&
+        (!('onboardingCompleted' in data) || data.onboardingCompleted is bool);
+    }
+
+    function isValidFoodDiaryEntry(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.foodName is string && data.foodName.size() >= 1 && data.foodName.size() <= 160 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+        data.mealCategory in ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACKS', 'SEHRI', 'IFTAR'] &&
+        data.dateKey is string && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.quantityAmount is number && data.quantityAmount > 0 && data.quantityAmount <= 50000 &&
+        data.quantityUnit in ['GRAMS', 'KG', 'SERVING', 'PIECE', 'BOWL', 'PLATE', 'CUP'] &&
+        data.estimatedGrams is number && data.estimatedGrams > 0 && data.estimatedGrams <= 50000 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 15000 &&
+        data.proteinG is number && data.proteinG >= 0 && data.proteinG <= 2000 &&
+        data.carbsG is number && data.carbsG >= 0 && data.carbsG <= 3000 &&
+        data.fatG is number && data.fatG >= 0 && data.fatG <= 2000 &&
+        data.fiberG is number && data.fiberG >= 0 && data.fiberG <= 500 &&
+        data.sugarG is number && data.sugarG >= 0 && data.sugarG <= 2000 &&
+        (!('ingredients' in data) || (data.ingredients is string && data.ingredients.size() <= 600)) &&
+        data.source in ['AI_SCAN', 'MANUAL'] &&
+        data.confidence in ['HIGH', 'MEDIUM', 'LOW'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidWaterLog(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.dateKey is string && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.amountMl is int && data.amountMl >= 10 && data.amountMl <= 5000 &&
+        data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 40;
+    }
+
+    function isValidBmiRecord(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.heightCm is number && data.heightCm >= 40 && data.heightCm <= 280 &&
+        data.weightKg is number && data.weightKg >= 5 && data.weightKg <= 400 &&
+        data.age is int && data.age >= 1 && data.age <= 120 &&
+        (!('sex' in data) || (data.sex is string && data.sex.size() <= 24)) &&
+        data.bmiValue is number && data.bmiValue >= 5 && data.bmiValue <= 100 &&
+        data.interpretation is string && data.interpretation.size() >= 1 && data.interpretation.size() <= 300;
+    }
+
+    function isValidAiConversation(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240));
+    }
+
+    function isValidAiMessage(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.role in ['user', 'model'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 8000;
+    }
+
+    function isValidReminderConfig(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.type in ['WATER', 'BREAKFAST', 'LUNCH', 'DINNER', 'SNACKS', 'SEHRI', 'IFTAR'] &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+        data.enabled is bool &&
+        data.hour is int && data.hour >= 0 && data.hour <= 23 &&
+        data.minute is int && data.minute >= 0 && data.minute <= 59 &&
+        data.frequencyHours is int && data.frequencyHours >= 1 && data.frequencyHours <= 24 &&
+        data.quietStartHour is int && data.quietStartHour >= 0 && data.quietStartHour <= 23 &&
+        data.quietEndHour is int && data.quietEndHour >= 0 && data.quietEndHour <= 23;
+    }
+
+    function isValidWalletTransaction(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.amountPkr is int && data.amountPkr >= -50000 && data.amountPkr <= 100000 &&
+        data.type in ['SIGNUP_BONUS', 'REFERRAL_BONUS', 'SUBSCRIPTION_PURCHASE', 'FEATURE_PURCHASE', 'WALLET_CREDIT', 'WALLET_DEBIT', 'REFUND_ADJUSTMENT'] &&
+        data.status in ['COMPLETED', 'PENDING_VERIFICATION', 'REJECTED'] &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240;
+    }
+
+    function isValidReferralCode(data) {
+      return data.code is string && data.code.size() >= 4 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9]+$') &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100;
+    }
+
+    function isValidReferral(data) {
+      return data.referrerUid is string && data.referrerUid.size() <= 128 &&
+        data.referredUid is string && data.referredUid.size() <= 128 &&
+        data.referrerUid != data.referredUid &&
+        (!('referredName' in data) || (data.referredName is string && data.referredName.size() <= 100)) &&
+        data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24 &&
+        data.status in ['pending_verification', 'approved', 'rejected'] &&
+        data.rewardAmountPkr is int && data.rewardAmountPkr == 30;
+    }
+
+    function isValidGymPartner(data) {
+      return data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.gymName is string && data.gymName.size() >= 2 && data.gymName.size() <= 120 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 40)) &&
+        (!('ownerCnic' in data) || (data.ownerCnic is string && data.ownerCnic.size() <= 24)) &&
+        (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 60)) &&
+        (!('bankAccountTitle' in data) || (data.bankAccountTitle is string && data.bankAccountTitle.size() <= 100)) &&
+        (!('bankAccountNumber' in data) || (data.bankAccountNumber is string && data.bankAccountNumber.size() <= 60)) &&
+        (!('chequePhotoBase64' in data) || (data.chequePhotoBase64 is string && data.chequePhotoBase64.size() <= 180000)) &&
+        data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24 &&
+        data.status in ['pending', 'approved', 'rejected', 'suspended'] &&
+        data.commissionRatePct is int && data.commissionRatePct >= 0 && data.commissionRatePct <= 100 &&
+        data.referredUsersCount is int && data.referredUsersCount >= 0 &&
+        data.payingCustomersCount is int && data.payingCustomersCount >= 0 &&
+        data.pendingCommissionPkr is int && data.pendingCommissionPkr >= 0 &&
+        data.approvedCommissionPkr is int && data.approvedCommissionPkr >= 0;
+    }
+
+    function isValidSubscriptionPlan(data) {
+      return data.tier in ['STARTER', 'PLUS', 'PRO', 'LIFETIME'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 180 &&
+        (!('promoPricePkr' in data) || (data.promoPricePkr is int && data.promoPricePkr >= 0 && data.promoPricePkr <= 100000)) &&
+        (!('weeklyPricePkr' in data) || (data.weeklyPricePkr is int && data.weeklyPricePkr >= 0 && data.weeklyPricePkr <= 100000)) &&
+        data.monthlyPricePkr is int && data.monthlyPricePkr >= 0 && data.monthlyPricePkr <= 100000 &&
+        (!('yearlyPricePkr' in data) || (data.yearlyPricePkr is int && data.yearlyPricePkr >= 0 && data.yearlyPricePkr <= 500000)) &&
+        (!('lifetimePricePkr' in data) || (data.lifetimePricePkr is int && data.lifetimePricePkr >= 0 && data.lifetimePricePkr <= 500000)) &&
+        data.dailyScanLimit is int && data.dailyScanLimit >= 1 && data.dailyScanLimit <= 10000 &&
+        data.active is bool;
+    }
+
+    function isValidSupportRequest(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 150)) &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+        data.status in ['open', 'in_review', 'resolved'];
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() <= 128 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.details is string && data.details.size() <= 500;
+    }
+
+    function isValidPlannedMeal(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.dayOfWeek in ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] &&
+        data.mealCategory in ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACKS', 'SEHRI', 'IFTAR'] &&
+        data.dishName is string && data.dishName.size() >= 1 && data.dishName.size() <= 140 &&
+        data.portionText is string && data.portionText.size() >= 1 && data.portionText.size() <= 80 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 5000 &&
+        data.proteinG is number && data.proteinG >= 0 && data.proteinG <= 500 &&
+        data.carbsG is number && data.carbsG >= 0 && data.carbsG <= 800 &&
+        data.fatG is number && data.fatG >= 0 && data.fatG <= 400 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.aiGenerated is bool;
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        (!('userName' in data) || (data.userName is string && data.userName.size() <= 100)) &&
+        (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 150)) &&
+        data.purpose in ['PLAN_PURCHASE', 'WALLET_DEPOSIT'] &&
+        data.planTier in ['STARTER', 'PLUS', 'PRO', 'LIFETIME', 'WALLET'] &&
+        (!('billingCycle' in data) || data.billingCycle in ['WEEKLY', 'MONTHLY', 'YEARLY', 'LIFETIME']) &&
+        data.paymentMethod in ['JAZZCASH', 'EASYPAISA', 'SADAPAY', 'ZINDIGI'] &&
+        data.amountPkr is int && data.amountPkr >= 50 && data.amountPkr <= 250000 &&
+        data.senderAccount is string && data.senderAccount.size() >= 6 && data.senderAccount.size() <= 40 &&
+        (!('transactionId' in data) || (data.transactionId is string && data.transactionId.size() <= 60)) &&
+        (!('screenshotBase64' in data) || (data.screenshotBase64 is string && data.screenshotBase64.size() <= 180000)) &&
+        (('transactionId' in data && data.transactionId is string && data.transactionId.size() >= 4) ||
+         ('screenshotBase64' in data && data.screenshotBase64 is string && data.screenshotBase64.size() >= 50)) &&
+        data.status in ['PENDING_VERIFICATION', 'APPROVED', 'REJECTED', 'CANCELLED'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().subscriptionTier == 'STARTER' &&
+        (!('planStatus' in incoming()) || incoming().planStatus == 'TRIAL') &&
+        incoming().keys().hasAll(['userId', 'fullName', 'dailyCalorieTarget', 'dailyProteinTargetG', 'dailyCarbsTargetG', 'dailyFatTargetG', 'dailyWaterTargetMl', 'subscriptionTier', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'photoUrl', 'age', 'dietaryPreferences', 'foodPreferences', 'dailyCalorieTarget', 'dailyProteinTargetG', 'dailyCarbsTargetG', 'dailyFatTargetG', 'dailyWaterTargetMl', 'ramadanModeEnabled', 'city', 'prayerMethod', 'subscriptionTier', 'planStatus', 'trialEndsAtMs', 'referralCode', 'referredByCode', 'heightCm', 'weightKg', 'gender', 'goal', 'occupation', 'wakeHour', 'wakeMinute', 'sleepHour', 'sleepMinute', 'breakfastHour', 'breakfastMinute', 'lunchHour', 'lunchMinute', 'dinnerHour', 'dinnerMinute', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().subscriptionTier == existing().subscriptionTier &&
+          (!('planStatus' in incoming()) ||
+            !('planStatus' in existing()) && incoming().planStatus in ['TRIAL', 'CANCELLED', 'PENDING_PAYMENT'] ||
+            incoming().planStatus == existing().planStatus ||
+            incoming().planStatus in ['CANCELLED', 'PENDING_PAYMENT']) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'photoUrl', 'age', 'dietaryPreferences', 'foodPreferences', 'dailyCalorieTarget', 'dailyProteinTargetG', 'dailyCarbsTargetG', 'dailyFatTargetG', 'dailyWaterTargetMl', 'ramadanModeEnabled', 'city', 'prayerMethod', 'planStatus', 'referralCode', 'referredByCode', 'heightCm', 'weightKg', 'gender', 'goal', 'occupation', 'wakeHour', 'wakeMinute', 'sleepHour', 'sleepMinute', 'breakfastHour', 'breakfastMinute', 'lunchHour', 'lunchMinute', 'dinnerHour', 'dinnerMinute', 'onboardingCompleted', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Food Diary Subcollection
+      match /food_diary/{entryId} {
+        allow get: if isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(entryId) && isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'foodName', 'mealCategory', 'dateKey', 'quantityAmount', 'quantityUnit', 'estimatedGrams', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'sugarG', 'source', 'confidence', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'foodName', 'category', 'mealCategory', 'dateKey', 'quantityAmount', 'quantityUnit', 'estimatedGrams', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'sugarG', 'ingredients', 'source', 'confidence', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidFoodDiaryEntry(incoming());
+        allow update: if isSignedIn() && isValidId(entryId) && isOwner(userId) &&
+          isValidFoodDiaryEntry(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['foodName', 'category', 'mealCategory', 'dateKey', 'quantityAmount', 'quantityUnit', 'estimatedGrams', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'sugarG', 'ingredients', 'notes', 'updatedAt']);
+        allow delete: if isValidId(entryId) && isOwner(userId);
+      }
+
+      // Water Logs Subcollection
+      match /water_logs/{logId} {
+        allow get: if isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(logId) && isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'dateKey', 'amountMl', 'unitLabel', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'dateKey', 'amountMl', 'unitLabel', 'createdAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidWaterLog(incoming());
+        allow update: if false;
+        allow delete: if isValidId(logId) && isOwner(userId);
+      }
+
+      // BMI Records Subcollection
+      match /bmi_records/{recordId} {
+        allow get: if isValidId(recordId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(recordId) && isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'heightCm', 'weightKg', 'age', 'bmiValue', 'interpretation', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'heightCm', 'weightKg', 'age', 'sex', 'bmiValue', 'interpretation', 'createdAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidBmiRecord(incoming());
+        allow update: if false;
+        allow delete: if isValidId(recordId) && isOwner(userId);
+      }
+
+      // AI Coach Conversations & Messages
+      match /ai_conversations/{conversationId} {
+        allow get: if isValidId(conversationId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(conversationId) && isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'title', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidAiConversation(incoming());
+        allow update: if isSignedIn() && isValidId(conversationId) && isOwner(userId) &&
+          isValidAiConversation(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessagePreview', 'updatedAt']);
+        allow delete: if isValidId(conversationId) && isOwner(userId);
+
+        match /messages/{messageId} {
+          allow get: if isValidId(messageId) && isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isValidId(messageId) && isOwner(userId) &&
+            incoming().userId == request.auth.uid &&
+            incoming().keys().hasAll(['userId', 'role', 'text', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'role', 'text', 'createdAt']) &&
+            isValidTimestamp(incoming().createdAt) &&
+            isValidAiMessage(incoming());
+          allow update: if false;
+          allow delete: if isValidId(messageId) && isOwner(userId);
+        }
+      }
+
+      // Reminder Configs
+      match /reminders/{reminderId} {
+        allow get: if isValidId(reminderId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(reminderId) && isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'type', 'label', 'enabled', 'hour', 'minute', 'frequencyHours', 'quietStartHour', 'quietEndHour', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'type', 'label', 'enabled', 'hour', 'minute', 'frequencyHours', 'quietStartHour', 'quietEndHour', 'updatedAt']) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidReminderConfig(incoming());
+        allow update: if isSignedIn() && isValidId(reminderId) && isOwner(userId) &&
+          isValidReminderConfig(incoming()) &&
+          incoming().userId == existing().userId &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'enabled', 'hour', 'minute', 'frequencyHours', 'quietStartHour', 'quietEndHour', 'updatedAt']);
+        allow delete: if isValidId(reminderId) && isOwner(userId);
+      }
+
+      // Weekly Meal Planner Subcollection
+      match /meal_plan/{planItemId} {
+        allow get: if isValidId(planItemId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(planItemId) && isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'dayOfWeek', 'mealCategory', 'dishName', 'portionText', 'calories', 'proteinG', 'carbsG', 'fatG', 'aiGenerated', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'dayOfWeek', 'mealCategory', 'dishName', 'portionText', 'calories', 'proteinG', 'carbsG', 'fatG', 'notes', 'aiGenerated', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidPlannedMeal(incoming());
+        allow update: if isSignedIn() && isValidId(planItemId) && isOwner(userId) &&
+          isValidPlannedMeal(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['dayOfWeek', 'mealCategory', 'dishName', 'portionText', 'calories', 'proteinG', 'carbsG', 'fatG', 'notes', 'aiGenerated', 'updatedAt']);
+        allow delete: if isValidId(planItemId) && isOwner(userId);
+      }
+
+      // Wallet Transactions Ledger (Immutable; user can ONLY claim idempotent PKR 10 signup bonus once)
+      match /wallet_transactions/{txId} {
+        allow get: if isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(txId) && isValidWalletTransaction(incoming()) &&
+          isValidTimestamp(incoming().createdAt) &&
+          incoming().keys().hasAll(['userId', 'amountPkr', 'type', 'status', 'description', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'amountPkr', 'type', 'status', 'description', 'createdAt']) && (
+            isAdmin() || (
+              isOwner(userId) &&
+              txId == 'signup_bonus' &&
+              incoming().userId == request.auth.uid &&
+              incoming().type == 'SIGNUP_BONUS' &&
+              incoming().amountPkr == 10 &&
+              incoming().status == 'COMPLETED'
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // Referral Codes Registry (get allowed for signed-in validation; no broad list)
+    match /referral_codes/{code} {
+      allow get: if isSignedIn() && isValidId(code);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(code) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().code == code &&
+        incoming().keys().hasAll(['code', 'ownerUid', 'ownerName', 'createdAt']) &&
+        incoming().keys().hasOnly(['code', 'ownerUid', 'ownerName', 'createdAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidReferralCode(incoming());
+      allow update, delete: if false;
+    }
+
+    // Referrals (doc ID == referredUid prevents duplicate referrals & self-referrals)
+    match /referrals/{referralId} {
+      allow get: if isValidId(referralId) && (
+        isAdmin() ||
+        (isSignedIn() && (existing().referrerUid == request.auth.uid || existing().referredUid == request.auth.uid))
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && resource.data.referrerUid == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(referralId) &&
+        referralId == request.auth.uid &&
+        incoming().referredUid == request.auth.uid &&
+        incoming().referrerUid != request.auth.uid &&
+        incoming().status == 'pending_verification' &&
+        incoming().rewardAmountPkr == 30 &&
+        incoming().keys().hasAll(['referrerUid', 'referredUid', 'referralCode', 'status', 'rewardAmountPkr', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['referrerUid', 'referredUid', 'referredName', 'referralCode', 'status', 'rewardAmountPkr', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidReferral(incoming()) &&
+        exists(/databases/$(database)/documents/referral_codes/$(incoming().referralCode)) &&
+        get(/databases/$(database)/documents/referral_codes/$(incoming().referralCode)).data.ownerUid == incoming().referrerUid;
+      allow update: if isAdmin() && isValidId(referralId) &&
+        isValidReferral(incoming()) &&
+        incoming().referrerUid == existing().referrerUid &&
+        incoming().referredUid == existing().referredUid &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Gym Partners (doc ID == ownerUid)
+    match /gym_partners/{partnerId} {
+      allow get: if isValidId(partnerId) && (isOwner(partnerId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(partnerId) &&
+        isOwner(partnerId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().commissionRatePct == 50 &&
+        incoming().referredUsersCount == 0 &&
+        incoming().payingCustomersCount == 0 &&
+        incoming().pendingCommissionPkr == 0 &&
+        incoming().approvedCommissionPkr == 0 &&
+        incoming().keys().hasAll(['ownerUid', 'gymName', 'city', 'referralCode', 'status', 'commissionRatePct', 'referredUsersCount', 'payingCustomersCount', 'pendingCommissionPkr', 'approvedCommissionPkr', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'gymName', 'city', 'contactPhone', 'ownerCnic', 'bankName', 'bankAccountTitle', 'bankAccountNumber', 'chequePhotoBase64', 'referralCode', 'status', 'commissionRatePct', 'referredUsersCount', 'payingCustomersCount', 'pendingCommissionPkr', 'approvedCommissionPkr', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidGymPartner(incoming());
+      allow update: if isSignedIn() && isValidId(partnerId) && isValidGymPartner(incoming()) && (
+        (isAdmin() &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'commissionRatePct', 'referredUsersCount', 'payingCustomersCount', 'pendingCommissionPkr', 'approvedCommissionPkr', 'updatedAt'])) ||
+        (isOwner(partnerId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().status == existing().status &&
+          incoming().commissionRatePct == existing().commissionRatePct &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['gymName', 'city', 'contactPhone', 'ownerCnic', 'bankName', 'bankAccountTitle', 'bankAccountNumber', 'chequePhotoBase64', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(partnerId);
+    }
+
+    // Admin-editable Subscription Plans
+    match /subscription_plans/{planId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(planId) &&
+        incoming().keys().hasAll(['tier', 'title', 'subtitle', 'monthlyPricePkr', 'dailyScanLimit', 'active', 'updatedAt']) &&
+        incoming().keys().hasOnly(['tier', 'title', 'subtitle', 'promoPricePkr', 'weeklyPricePkr', 'monthlyPricePkr', 'yearlyPricePkr', 'lifetimePricePkr', 'dailyScanLimit', 'active', 'updatedAt']) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidSubscriptionPlan(incoming());
+      allow update: if isAdmin() && isValidId(planId) &&
+        isValidSubscriptionPlan(incoming()) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'promoPricePkr', 'weeklyPricePkr', 'monthlyPricePkr', 'yearlyPricePkr', 'lifetimePricePkr', 'dailyScanLimit', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    // Support Requests
+    match /support_requests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().keys().hasAll(['userId', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'userEmail', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidSupportRequest(incoming());
+      allow update: if isAdmin() && isValidId(requestId) &&
+        isValidSupportRequest(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // Manual Pakistani Payment & Wallet Deposit Requests (JazzCash, EasyPaisa, SadaPay, Zindigi)
+    match /payment_requests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING_VERIFICATION' &&
+        incoming().keys().hasAll(['userId', 'purpose', 'planTier', 'paymentMethod', 'amountPkr', 'senderAccount', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'userName', 'userEmail', 'purpose', 'planTier', 'billingCycle', 'paymentMethod', 'amountPkr', 'senderAccount', 'transactionId', 'screenshotBase64', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidPaymentRequest(incoming());
+      allow update: if isValidId(requestId) && isValidPaymentRequest(incoming()) && (
+        (isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+        (isSignedIn() &&
+          existing().userId == request.auth.uid &&
+          existing().status == 'PENDING_VERIFICATION' &&
+          incoming().status == 'CANCELLED' &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // Admin Audit Logs
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().keys().hasAll(['actorUid', 'action', 'targetId', 'details', 'createdAt']) &&
+        incoming().keys().hasOnly(['actorUid', 'action', 'targetId', 'details', 'createdAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

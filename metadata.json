@@ -1,0 +1,6 @@
+{
+  "name": "Mera Khana AI",
+  "description": "AI-powered Pakistani food scanning, nutrition tracking, water & Ramadan companion",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
